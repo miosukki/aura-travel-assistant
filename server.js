@@ -301,7 +301,6 @@ async function findPlaceImage(place, country) {
   imageCache.set(key, null);
   return null;
 }
-
 /* ------------------ DUFFEL API ------------------ */
 
 async function duffelRequest(path, options = {}) {
@@ -682,7 +681,6 @@ app.post("/api/flights", async (req, res) => {
     );
   }
 });
-
 /* ------------------ AI INSTRUCTIONS ------------------ */
 
 function buildInstructions() {
@@ -972,6 +970,7 @@ ${JSON.stringify(travelRequest, null, 2)}
 
     try {
       plan = JSON.parse(output);
+
     } catch (error) {
       console.error("JSON parsing error:", output);
 
@@ -1098,7 +1097,9 @@ async function wikipediaJSON(url) {
   verified destination rather than a generic image search.
 */
 async function verifyDreamDestination(placeName, city, country) {
-  const query = [placeName, city, country].filter(Boolean).join(" ");
+  const query = [placeName, city, country]
+    .filter(Boolean)
+    .join(" ");
 
   const searchParams = new URLSearchParams({
     action: "query",
@@ -1146,13 +1147,17 @@ async function verifyDreamDestination(placeName, city, country) {
       signal: AbortSignal.timeout(18000)
     });
 
-    if (response.ok) summary = await response.json();
+    if (response.ok) {
+      summary = await response.json();
+    }
 
   } catch (error) {
     console.warn("Wikipedia summary lookup:", error.message);
   }
 
-  if (!summary || summary.type === "disambiguation") return null;
+  if (!summary || summary.type === "disambiguation") {
+    return null;
+  }
 
   const thumbnail =
     summary.thumbnail?.source ||
@@ -1168,6 +1173,8 @@ async function verifyDreamDestination(placeName, city, country) {
     source: "Wikipedia"
   };
 }
+
+/* ------------------ DREAM DESTINATION ENDPOINT ------------------ */
 
 app.post("/api/dream-destination", async (req, res) => {
   try {
@@ -1187,7 +1194,9 @@ app.post("/api/dream-destination", async (req, res) => {
       );
     }
 
-    const description = String(req.body?.description || "").trim();
+    const description = String(
+      req.body?.description || ""
+    ).trim();
 
     if (description.length < 15) {
       return apiError(
@@ -1209,6 +1218,7 @@ app.post("/api/dream-destination", async (req, res) => {
       model: MODEL,
 
       instructions: `You are AURA, an expert travel curator.
+
 Recommend ONE real, geographically verifiable destination that best matches the user's description.
 
 CRITICAL RULES:
@@ -1221,9 +1231,10 @@ CRITICAL RULES:
 - Explain the match using details from the user's description.
 - Do not claim current opening hours, prices, weather, safety conditions, or availability.
 - Respond in English.
-- Return valid JSON only, with no markdown.
+- Return a valid JSON object only, with no markdown.
 
 Return exactly this JSON structure:
+
 {
   "placeName": "Real city, town, village or named attraction",
   "city": "Real city or nearest city",
@@ -1233,19 +1244,42 @@ Return exactly this JSON structure:
   "tagline": "A short elegant description",
   "why": "A personalised explanation of why this real destination matches the user's description. 3-5 sentences.",
   "bestTimeToVisit": "General best season or months, with cautious wording",
-  "highlights": ["Real highlight 1", "Real highlight 2", "Real highlight 3"],
+  "highlights": [
+    "Real highlight 1",
+    "Real highlight 2",
+    "Real highlight 3"
+  ],
   "searchQuery": "Exact real place name suitable for checking against Wikipedia"
 }`,
 
-      input: `User's dream destination description:\n${description}`,
+      /*
+        IMPORTANT FIX:
+        JSON must appear in the actual input text.
+        The instructions field alone does not satisfy
+        the OpenAI JSON mode validation.
+      */
+      input: `
+Please return a valid JSON object.
+
+The response must be JSON and must follow
+the exact structure specified in the instructions.
+
+User's dream destination description:
+
+${description}
+`,
 
       text: {
-        format: { type: "json_object" }
+        format: {
+          type: "json_object"
+        }
       }
     });
 
     if (!response.output_text) {
-      throw new Error("AURA received an empty destination recommendation.");
+      throw new Error(
+        "AURA received an empty destination recommendation."
+      );
     }
 
     let recommendation;
@@ -1253,15 +1287,28 @@ Return exactly this JSON structure:
     try {
       recommendation = JSON.parse(response.output_text);
 
-    } catch {
+    } catch (error) {
+      console.error(
+        "Dream Destination JSON parsing error:",
+        response.output_text
+      );
+
       throw new Error(
         "AURA returned an invalid destination recommendation. Please try again."
       );
     }
 
-    const placeName = String(recommendation.placeName || "").trim();
-    const city = String(recommendation.city || "").trim();
-    const country = String(recommendation.country || "").trim();
+    const placeName = String(
+      recommendation.placeName || ""
+    ).trim();
+
+    const city = String(
+      recommendation.city || ""
+    ).trim();
+
+    const country = String(
+      recommendation.country || ""
+    ).trim();
 
     if (!placeName || !city || !country) {
       throw new Error(
@@ -1269,6 +1316,11 @@ Return exactly this JSON structure:
       );
     }
 
+    console.log(
+      `AURA Dream Destination recommendation: ${placeName}, ${city}, ${country}`
+    );
+
+    // Verify that the recommended place has a real Wikipedia article.
     const verified = await verifyDreamDestination(
       recommendation.searchQuery || placeName,
       city,
@@ -1285,11 +1337,16 @@ Return exactly this JSON structure:
 
     const score = Math.max(
       0,
-      Math.min(100, Math.round(Number(recommendation.matchScore) || 0))
+      Math.min(
+        100,
+        Math.round(Number(recommendation.matchScore) || 0)
+      )
     );
 
     const highlights = Array.isArray(recommendation.highlights)
-      ? recommendation.highlights.slice(0, 3).map(item => String(item))
+      ? recommendation.highlights
+          .slice(0, 3)
+          .map(item => String(item))
       : [];
 
     res.json({
@@ -1299,12 +1356,27 @@ Return exactly this JSON structure:
         placeName: verified.verifiedName,
         city,
         country,
-        region: String(recommendation.region || ""),
+
+        region: String(
+          recommendation.region || ""
+        ),
+
         matchScore: score,
-        tagline: String(recommendation.tagline || ""),
-        why: String(recommendation.why || ""),
-        bestTimeToVisit: String(recommendation.bestTimeToVisit || ""),
+
+        tagline: String(
+          recommendation.tagline || ""
+        ),
+
+        why: String(
+          recommendation.why || ""
+        ),
+
+        bestTimeToVisit: String(
+          recommendation.bestTimeToVisit || ""
+        ),
+
         highlights,
+
         image: verified.image,
         imageSource: verified.source,
         imageArticle: verified.article,
@@ -1313,7 +1385,10 @@ Return exactly this JSON structure:
     });
 
   } catch (error) {
-    console.error("AURA dream destination error:", error);
+    console.error(
+      "AURA dream destination error:",
+      error
+    );
 
     let status = error.status || 500;
 
@@ -1324,6 +1399,7 @@ Return exactly this JSON structure:
     if (error.status === 401) {
       message =
         "The OpenAI API key was rejected. Check the key in your server environment variables.";
+
     } else if (error.status === 429) {
       message =
         "AURA is receiving too many requests or the API quota has been reached. Please try again later.";
@@ -1341,8 +1417,12 @@ const server = app.listen(PORT, () => {
   console.log("\n====================================");
   console.log("AURA AI TRAVEL ASSISTANT");
   console.log("====================================");
+
   console.log(`Server: http://localhost:${PORT}`);
-  console.log(`Model: ${MODEL || "NOT CONFIGURED"}`);
+
+  console.log(
+    `Model: ${MODEL || "NOT CONFIGURED"}`
+  );
 
   console.log(
     `Duffel: ${
