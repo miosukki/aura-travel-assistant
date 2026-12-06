@@ -8,7 +8,7 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const OpenAI = require("openai");
-
+const path = require("path");
 const app = express();
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -16,7 +16,18 @@ const MODEL = process.env.OPENAI_MODEL;
 
 app.use(cors());
 app.use(express.json({ limit: "1mb" }));
+// Serve AURA website
+app.get("/", (req, res) => {
+  res.sendFile(path.join(__dirname, "index.html"));
+});
 
+app.get("/style.css", (req, res) => {
+  res.sendFile(path.join(__dirname, "style.css"));
+});
+
+app.get("/script.js", (req, res) => {
+  res.sendFile(path.join(__dirname, "script.js"));
+});
 const openai = new OpenAI({
   apiKey: process.env.OPENAI_API_KEY
 });
