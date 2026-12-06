@@ -76,6 +76,7 @@ function money(value, currency = "USD") {
       currency,
       maximumFractionDigits: 2
     }).format(number);
+
   } catch {
     return `${currency} ${number.toFixed(2)}`;
   }
@@ -239,7 +240,8 @@ function validateCountriesAndBudget() {
       "Please choose your preferred travel experience."
     );
   }
-     const dateMode = selectedDateMode();
+
+  const dateMode = selectedDateMode();
   const dates = { mode: dateMode };
 
   if (dateMode === "specific") {
@@ -264,6 +266,7 @@ function validateCountriesAndBudget() {
 
     dates.departure = departure;
     dates.return = returning;
+
   } else {
     dates.durationDays = Number($("duration").value);
   }
@@ -576,6 +579,7 @@ generateButton.addEventListener("click", async () => {
     setButtonLoading(generateButton, false);
   }
 });
+
 /* ------------------ DUFFEL AUTOCOMPLETE ------------------ */
 
 function setupPlaceAutocomplete(inputId, suggestionsId, which) {
@@ -1004,162 +1008,103 @@ function renderFlightOffers(data) {
           inboundLast
         )}
 
-        <div class="flight-card-bottom">
-          <span>
-            ${getOfferStops(offer) === 0
-              ? "Non-stop itinerary"
-              : `${getOfferStops(offer)} stop(s) on the longest leg`}
-          </span>
-
+        <div class="flight-card-footer">
           <span>
             ${offer.conditions?.refundable === true
               ? "Refundable"
               : offer.conditions?.refundable === false
                 ? "Non-refundable"
-                : "Fare conditions vary"}
+                : "Refund conditions not provided"}
+          </span>
+          <span>
+            ${offer.conditions?.changeable === true
+              ? "Changes permitted"
+              : offer.conditions?.changeable === false
+                ? "Changes not permitted"
+                : "Change conditions not provided"}
           </span>
         </div>
       </article>`;
   }).join("");
 
   flightResult.innerHTML = `
-    ${modeNotice}
-
-    ${cards || `
-      <div class="empty-flights">
-        <h4>
-          ${latestFlightOffers.length
-            ? "No flights match these filters"
-            : "No flight offers returned"}
-        </h4>
-
-        <p>
-          ${latestFlightOffers.length
-            ? "Try changing the stops filter to see more options."
-            : escapeHTML(
-                data.message ||
-                "Try another date or nearby airport."
-              )}
-        </p>
+    <section class="flight-results">
+      <div class="flight-results-heading">
+        <span class="eyebrow">FLIGHT COMPARISON</span>
+        <h3>Available flight options</h3>
       </div>
-    `}`;
+
+      ${modeNotice}
+
+      ${cards || `
+        <div class="recommendation-error">
+          <h3>No flights match these filters</h3>
+          <p>Try changing the stop filter or searching different dates.</p>
+        </div>
+      `}
+    </section>`;
 }
-
-/* ------------------ SORT AND FILTER EVENTS ------------------ */
-
-$("flightSort")?.addEventListener("change", () => {
-  if (latestFlightData) {
-    renderFlightOffers(latestFlightData);
-  }
-});
-
-$("flightStops")?.addEventListener("change", () => {
-  if (latestFlightData) {
-    renderFlightOffers(latestFlightData);
-  }
-});
-
-/* ------------------ FLIGHT SEARCH REQUEST ------------------ */
+/* ------------------ FLIGHT SEARCH ------------------ */
 
 flightSearchButton.addEventListener("click", async () => {
   try {
     if (selectedDateMode() !== "specific") {
       throw new Error(
-        "Choose Specific dates to search for flights."
+        "Choose specific travel dates before searching for flights."
       );
     }
 
-    if (
-      !selectedOriginPlace ||
-      !selectedDestinationPlace
-    ) {
-      throw new Error(
-        "Select both departure and arrival places from the Duffel suggestion list."
-      );
-    }
-
-    const origin =
-      selectedOriginPlace.iataCode ||
-      selectedOriginPlace.cityCode;
-
-    const destination =
-      selectedDestinationPlace.iataCode ||
-      selectedDestinationPlace.cityCode;
+    const origin = selectedOriginPlace;
+    const destination = selectedDestinationPlace;
 
     if (!origin || !destination) {
       throw new Error(
-        "The selected place does not have a usable IATA airport or city code. Choose an airport suggestion instead."
-      );
-    }
-
-    if (origin === destination) {
-      throw new Error(
-        "Departure and arrival places must be different."
+        "Select both departure and arrival places from the Duffel suggestion list."
       );
     }
 
     const departureDate = $("departureDate").value;
     const returnDate = $("returnDate").value;
 
-    if (
-      !departureDate ||
-      !returnDate ||
-      departureDate < today ||
-      returnDate <= departureDate
-    ) {
-      throw new Error(
-        "Choose valid future departure and return dates before searching."
-      );
+    if (!departureDate || !returnDate) {
+      throw new Error("Please select your departure and return dates.");
     }
 
     const travellers = Number($("travellers").value);
+    const cabinClass = $("cabinClass")?.value || "economy";
+
+    flightResult.innerHTML = `
+      <div class="loading-message">
+        <h3>Searching for flights...</h3>
+        <p>AURA is checking available Duffel offers for your route.</p>
+      </div>`;
 
     setButtonLoading(
       flightSearchButton,
       true,
-      "Searching Duffel..."
+      "Searching flights..."
     );
 
-    if ($("flightToolbar")) {
-      $("flightToolbar").hidden = true;
-    }
-
-    latestFlightData = null;
-    latestFlightOffers = [];
-
-    flightResult.innerHTML = `
-      <div class="loading-message">
-        <h3>Searching flight options...</h3>
-        <p>
-          Checking the selected route and dates with Duffel.
-        </p>
-      </div>`;
-
-    const data = await requestJSON(
-      `${API_BASE}/api/flights`,
-      {
-        method: "POST",
-
-        headers: {
-          "Content-Type": "application/json"
-        },
-
-        body: JSON.stringify({
-          origin,
-          destination,
-          departureDate,
-          returnDate,
-          travellers,
-          cabinClass: $("cabinClass").value
-        })
-      }
-    );
+    const data = await requestJSON(`${API_BASE}/api/flights`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        origin: origin.iataCode || origin.cityCode,
+        destination: destination.iataCode || destination.cityCode,
+        departureDate,
+        returnDate,
+        travellers,
+        cabinClass
+      })
+    });
 
     renderFlightOffers(data);
 
     flightResult.scrollIntoView({
       behavior: "smooth",
-      block: "nearest"
+      block: "start"
     });
 
   } catch (error) {
@@ -1176,21 +1121,204 @@ flightSearchButton.addEventListener("click", async () => {
   }
 });
 
-/* ------------------ SERVER STATUS ------------------ */
+/* ------------------ FLIGHT FILTERS ------------------ */
 
-fetch(`${API_BASE}/api/status`)
-  .then(response => {
-    if (!response.ok) {
-      throw new Error("Server offline");
+$("flightSort")?.addEventListener("change", () => {
+  if (latestFlightData) {
+    renderFlightOffers(latestFlightData);
+  }
+});
+
+$("flightStops")?.addEventListener("change", () => {
+  if (latestFlightData) {
+    renderFlightOffers(latestFlightData);
+  }
+});
+
+/* ------------------ DREAM DESTINATION ------------------ */
+
+(() => {
+  const dreamInput = $("dreamDescription");
+  const dreamButton = $("dreamSearchButton");
+  const dreamResult = $("dreamResult");
+  const dreamCount = $("dreamCharCount");
+
+  if (!dreamInput || !dreamButton || !dreamResult) return;
+
+  const originalDreamButton = dreamButton.innerHTML;
+
+  dreamInput.addEventListener("input", () => {
+    if (dreamCount) {
+      dreamCount.textContent = `${dreamInput.value.length} / 1500`;
+    }
+  });
+
+  function renderDreamDestination(destination) {
+    const imageUrl = safeHttpUrl(destination.image);
+
+    const imageMarkup = imageUrl !== "#"
+      ? `<img src="${escapeHTML(imageUrl)}"
+              alt="${escapeHTML(destination.placeName)}"
+              loading="lazy"
+              onerror="this.style.display='none';this.nextElementSibling.hidden=false">
+         <div class="place-image-placeholder" hidden>Photo unavailable</div>`
+      : `<div class="place-image-placeholder">A verified destination, but no article photo is available.</div>`;
+
+    const highlights = Array.isArray(destination.highlights)
+      ? destination.highlights
+      : [];
+
+    const mapQuery = [
+      destination.placeName,
+      destination.city,
+      destination.country
+    ].filter(Boolean).join(", ");
+
+    const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
+
+    dreamResult.innerHTML = `
+      <article class="dream-result-card">
+        <div class="dream-result-image">
+          ${imageMarkup}
+          <div class="dream-image-overlay"></div>
+
+          <div class="dream-image-caption">
+            <span>${escapeHTML(destination.country)}</span>
+            <h3>${escapeHTML(destination.placeName)}</h3>
+            <p>${escapeHTML(destination.tagline)}</p>
+          </div>
+        </div>
+
+        <div class="dream-result-content">
+          <div class="dream-result-top">
+            <div>
+              <span class="dream-country-label">YOUR DREAM DESTINATION</span>
+              <h4>
+                ${escapeHTML(destination.city)}${destination.region ? `, ${escapeHTML(destination.region)}` : ""}, ${escapeHTML(destination.country)}
+              </h4>
+            </div>
+
+            <div class="dream-match">
+              <strong>${Number(destination.matchScore) || 0}%</strong>
+              <span>Match</span>
+            </div>
+          </div>
+
+          <section class="dream-why">
+            <h4>Why this place is perfect for you</h4>
+            <p>${escapeHTML(destination.why)}</p>
+          </section>
+
+          <div class="dream-details">
+            <div class="dream-detail">
+              <span>BEST TIME TO VISIT</span>
+              <strong>
+                ${escapeHTML(destination.bestTimeToVisit || "Check local seasonal conditions before travelling.")}
+              </strong>
+            </div>
+
+            <div class="dream-detail">
+              <span>WHAT MAKES IT SPECIAL</span>
+              <strong>
+                ${highlights.map(escapeHTML).join(" · ") || "Explore the destination's local highlights."}
+              </strong>
+            </div>
+          </div>
+
+          <a class="dream-explore-link"
+             href="${escapeHTML(safeHttpUrl(mapUrl))}"
+             target="_blank"
+             rel="noopener noreferrer">
+            Explore this destination <span>↗</span>
+          </a>
+
+          ${destination.imageArticle
+            ? `<p class="muted-copy">Photo and destination reference: <a href="${escapeHTML(safeHttpUrl(destination.imageArticle))}" target="_blank" rel="noopener noreferrer">Wikipedia</a>.</p>`
+            : ""}
+        </div>
+      </article>`;
+  }
+
+  dreamButton.addEventListener("click", async () => {
+    const description = dreamInput.value.trim();
+
+    if (description.length < 15) {
+      dreamResult.innerHTML = `
+        <div class="dream-error">
+          <h3>Tell us a little more.</h3>
+          <p>Describe the scenery, atmosphere or experiences you dream of. A few sentences will help AURA find a better match.</p>
+        </div>`;
+
+      dreamInput.focus();
+      return;
     }
 
-    return response.json();
-  })
-  .then(status => {
-    console.info("AURA server connected:", status);
-  })
-  .catch(() => {
-    console.warn(
-      "AURA server is not running. Start it with npm.cmd start."
-    );
+    dreamButton.disabled = true;
+
+    dreamButton.innerHTML = `
+      <span>Finding your destination...</span>
+      <span class="button-spinner"></span>`;
+
+    dreamResult.innerHTML = `
+      <div class="dream-loading">
+        <div class="dream-spinner"></div>
+        <h3>Searching for your dream destination</h3>
+        <p>AURA is exploring real places and finding the destination that best matches your imagination.</p>
+      </div>`;
+
+    try {
+      const data = await requestJSON(
+        `${API_BASE}/api/dream-destination`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ description })
+        }
+      );
+
+      if (!data.destination) {
+        throw new Error(
+          "AURA did not return a destination. Please try again."
+        );
+      }
+
+      renderDreamDestination(data.destination);
+
+      dreamResult.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+      });
+
+    } catch (error) {
+      console.error("AURA dream destination error:", error);
+
+      dreamResult.innerHTML = `
+        <div class="dream-error">
+          <h3>We couldn't find your destination just yet.</h3>
+          <p>${escapeHTML(error.message || "Please try again in a moment.")}</p>
+        </div>`;
+
+    } finally {
+      dreamButton.disabled = false;
+      dreamButton.innerHTML = originalDreamButton;
+    }
   });
+})();
+
+/* ------------------ SERVER STATUS ------------------ */
+
+async function checkServerStatus() {
+  try {
+    const data = await requestJSON(`${API_BASE}/api/status`);
+
+    console.log("AURA server status:", data);
+
+  } catch (error) {
+    console.warn("AURA server is not responding:", error.message);
+  }
+}
+
+checkServerStatus();
+
