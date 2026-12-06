@@ -1,11 +1,9 @@
-
 /* =====================================================
    AURA — FRONTEND
-   AI travel plan + Aviasales flight prices
+   AI travel plan + Duffel flight comparison
 ===================================================== */
 
-// Relative URL works both locally and on Render.
-const API_BASE = "";
+const API_BASE = "http://localhost:3000";
 
 const countries = [
   "Afghanistan","Albania","Algeria","Andorra","Angola","Antigua and Barbuda","Argentina","Armenia","Australia","Austria",
@@ -61,9 +59,7 @@ function escapeHTML(value) {
 function safeHttpUrl(value) {
   try {
     const url = new URL(value);
-    return ["https:", "http:"].includes(url.protocol)
-      ? url.href
-      : "#";
+    return ["https:", "http:"].includes(url.protocol) ? url.href : "#";
   } catch {
     return "#";
   }
@@ -72,9 +68,7 @@ function safeHttpUrl(value) {
 function money(value, currency = "USD") {
   const number = Number(value);
 
-  if (!Number.isFinite(number)) {
-    return "Not available";
-  }
+  if (!Number.isFinite(number)) return "Not available";
 
   try {
     return new Intl.NumberFormat("en-US", {
@@ -91,9 +85,7 @@ function initialiseCountries() {
   if (!countryOptions) return;
 
   countryOptions.innerHTML = countries
-    .map(country =>
-      `<option value="${escapeHTML(country)}"></option>`
-    )
+    .map(country => `<option value="${escapeHTML(country)}"></option>`)
     .join("");
 }
 
@@ -156,13 +148,8 @@ function updateBudgetSlider(changed) {
   $("rangeSelected").style.width = `${width}%`;
 }
 
-minBudgetInput.addEventListener("input", () =>
-  updateBudgetSlider("min")
-);
-
-maxBudgetInput.addEventListener("input", () =>
-  updateBudgetSlider("max")
-);
+minBudgetInput.addEventListener("input", () => updateBudgetSlider("min"));
+maxBudgetInput.addEventListener("input", () => updateBudgetSlider("max"));
 
 updateBudgetSlider();
 
@@ -591,7 +578,7 @@ generateButton.addEventListener("click", async () => {
   }
 });
 
-/* ------------------ AIRPORT AUTOCOMPLETE ------------------ */
+/* ------------------ DUFFEL AUTOCOMPLETE ------------------ */
 
 function setupPlaceAutocomplete(inputId, suggestionsId, which) {
   const input = $(inputId);
@@ -615,7 +602,8 @@ function setupPlaceAutocomplete(inputId, suggestionsId, which) {
     }
 
     input.value = place.label;
-    input.dataset.placeCode = place.iataCode || "";
+    input.dataset.placeCode =
+      place.iataCode || place.cityCode || "";
 
     close();
   }
@@ -644,7 +632,7 @@ function setupPlaceAutocomplete(inputId, suggestionsId, which) {
 
       box.innerHTML = `
         <div class="suggestion-message">
-          Searching airports...
+          Searching places...
         </div>`;
 
       box.classList.add("visible");
@@ -663,8 +651,9 @@ function setupPlaceAutocomplete(inputId, suggestionsId, which) {
         if (!activeItems.length) {
           box.innerHTML = `
             <div class="suggestion-message">
-              No matching airports found in the current airport list.
+              No matching airports or cities found.
             </div>`;
+
           return;
         }
 
@@ -684,14 +673,18 @@ function setupPlaceAutocomplete(inputId, suggestionsId, which) {
               </small>
             </span>
 
-            <b>${escapeHTML(place.iataCode || "")}</b>
+            <b>${escapeHTML(
+              place.iataCode || place.cityCode || ""
+            )}</b>
           </button>
         `).join("");
 
         box.querySelectorAll(".suggestion-option")
           .forEach(button => {
             button.addEventListener("click", () => {
-              choose(activeItems[Number(button.dataset.index)]);
+              choose(
+                activeItems[Number(button.dataset.index)]
+              );
             });
           });
 
@@ -703,7 +696,7 @@ function setupPlaceAutocomplete(inputId, suggestionsId, which) {
             </div>`;
         }
       }
-    }, 250);
+    }, 350);
   });
 
   input.addEventListener("keydown", event => {
@@ -722,7 +715,10 @@ function setupPlaceAutocomplete(inputId, suggestionsId, which) {
   });
 
   document.addEventListener("click", event => {
-    if (!box.contains(event.target) && event.target !== input) {
+    if (
+      !box.contains(event.target) &&
+      event.target !== input
+    ) {
       close();
     }
   });
@@ -743,7 +739,7 @@ setupPlaceAutocomplete(
 /* ------------------ FLIGHT FORMATTING ------------------ */
 
 function formatDateTime(value) {
-  if (!value) return "Date not provided";
+  if (!value) return "Time not provided";
 
   const date = new Date(value);
 
@@ -757,12 +753,39 @@ function formatDateTime(value) {
   }).format(date);
 }
 
+function flightDurationMinutes(value) {
+  if (!value || typeof value !== "string") {
+    return Number.MAX_SAFE_INTEGER;
+  }
+
+  const match = value.match(
+    /P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?/
+  );
+
+  if (!match) {
+    return Number.MAX_SAFE_INTEGER;
+  }
+
+  return (
+    Number(match[1] || 0) * 1440 +
+    Number(match[2] || 0) * 60 +
+    Number(match[3] || 0)
+  );
+}
+
 function getOfferStops(offer) {
   return Math.max(
     0,
-    ...(offer.slices || []).map(slice =>
-      Number(slice.stops) || 0
-    )
+    ...(offer.slices || []).map(slice => {
+      if (Number.isFinite(Number(slice.stops))) {
+        return Number(slice.stops);
+      }
+
+      return Math.max(
+        0,
+        (slice.segments || []).length - 1
+      );
+    })
   );
 }
 
@@ -775,11 +798,21 @@ function renderFlightOffers(data) {
     ? data.offers
     : [];
 
-  const modeNotice = `
-    <div class="live-mode-notice">
-      Aviasales price data. Prices are cached estimates and may be outdated.
-      Confirm the latest price and availability on Aviasales before booking.
-    </div>`;
+  const modeNotice = data.mode === "test"
+    ? `
+      <div class="test-mode-notice">
+        <strong>Duffel Test Mode</strong>
+        <p>
+          These are test-mode results for development.
+          They are not confirmed bookable tickets and must
+          not be treated as live market prices.
+        </p>
+      </div>`
+    : `
+      <div class="live-mode-notice">
+        Live search results. Prices and availability can
+        change before booking.
+      </div>`;
 
   const sortMode = $("flightSort")?.value || "price";
   const stopsMode = $("flightStops")?.value || "all";
@@ -801,7 +834,22 @@ function renderFlightOffers(data) {
   // Sort offers.
   offers.sort((a, b) => {
     if (sortMode === "duration") {
-      return Number(a.price) - Number(b.price);
+      const aDuration = (a.slices || []).reduce(
+        (sum, slice) =>
+          sum + flightDurationMinutes(slice.duration),
+        0
+      );
+
+      const bDuration = (b.slices || []).reduce(
+        (sum, slice) =>
+          sum + flightDurationMinutes(slice.duration),
+        0
+      );
+
+      return (
+        aDuration - bDuration ||
+        Number(a.price) - Number(b.price)
+      );
     }
 
     return Number(a.price) - Number(b.price);
@@ -824,24 +872,18 @@ function renderFlightOffers(data) {
     const outbound = offer.slices?.[0];
     const inbound = offer.slices?.[1];
 
-    const airlines =
-      (offer.airlines || []).join(", ") ||
-      "Airline details unavailable";
+    const outboundFirst = outbound?.segments?.[0];
 
-    const totalPrice = money(
-      offer.price,
-      offer.currency || data.currency || "USD"
-    );
+    const outboundLast =
+      outbound?.segments?.[outbound.segments.length - 1];
 
-    const outboundStops = Number(outbound?.stops) || 0;
-    const inboundStops = Number(inbound?.stops) || 0;
+    const inboundFirst = inbound?.segments?.[0];
 
-    const bookingLink = safeHttpUrl(offer.bookingLink);
+    const inboundLast =
+      inbound?.segments?.[inbound.segments.length - 1];
 
-    function routeLine(label, slice, date) {
+    function routeLine(label, slice, first, last) {
       if (!slice) return "";
-
-      const stops = Number(slice.stops) || 0;
 
       return `
         <div class="flight-direction-label">
@@ -850,24 +892,79 @@ function renderFlightOffers(data) {
 
         <div class="flight-leg">
           <div>
-            <strong>${escapeHTML(slice.origin || "—")}</strong>
-            <small>${escapeHTML(formatDateTime(date))}</small>
+            <strong>
+              ${escapeHTML(
+                first?.origin?.code ||
+                slice.origin ||
+                "—"
+              )}
+            </strong>
+
+            <small>
+              ${escapeHTML(
+                formatDateTime(first?.departingAt)
+              )}
+            </small>
+
+            <small>
+              ${escapeHTML(
+                first?.origin?.city ||
+                first?.origin?.name ||
+                ""
+              )}
+            </small>
           </div>
 
           <div class="flight-route-line">
             <span>
-              ${stops === 0 ? "Direct" : `${stops} stop(s)`}
+              ${slice.stops === 0
+                ? "Direct"
+                : `${slice.stops} stop(s)`}
             </span>
+
             <i></i>
-            <small>Duration unavailable</small>
+
+            <small>
+              ${escapeHTML(
+                slice.duration || "Duration unavailable"
+              )}
+            </small>
           </div>
 
           <div>
-            <strong>${escapeHTML(slice.destination || "—")}</strong>
-            <small>${escapeHTML(slice.destination || "")}</small>
+            <strong>
+              ${escapeHTML(
+                last?.destination?.code ||
+                slice.destination ||
+                "—"
+              )}
+            </strong>
+
+            <small>
+              ${escapeHTML(
+                formatDateTime(last?.arrivingAt)
+              )}
+            </small>
+
+            <small>
+              ${escapeHTML(
+                last?.destination?.city ||
+                last?.destination?.name ||
+                ""
+              )}
+            </small>
           </div>
         </div>`;
     }
+
+    const airlines =
+      (offer.airlines || []).join(", ") ||
+      "Airline details unavailable";
+
+    const totalPrice = money(
+      offer.price,
+      offer.currency || data.currency || "USD"
+    );
 
     return `
       <article class="flight-card">
@@ -880,7 +977,10 @@ function renderFlightOffers(data) {
             <h4>${escapeHTML(airlines)}</h4>
 
             <small class="flight-total-label">
-              Round trip · ${data.search?.travellers || 1} passenger(s)
+              Round trip ·
+              ${offer.passengerCount ||
+                data.search?.travellers ||
+                ""} passenger(s)
             </small>
           </div>
 
@@ -888,44 +988,39 @@ function renderFlightOffers(data) {
             <strong class="flight-price">
               ${totalPrice}
             </strong>
-            <small>Cached price estimate</small>
+            <small>Total price</small>
           </div>
         </div>
 
         ${routeLine(
           "OUTBOUND",
           outbound,
-          offer.departureAt
+          outboundFirst,
+          outboundLast
         )}
 
         ${routeLine(
           "RETURN",
           inbound,
-          offer.returnAt
+          inboundFirst,
+          inboundLast
         )}
 
         <div class="flight-card-bottom">
           <span>
-            ${outboundStops + inboundStops === 0
+            ${getOfferStops(offer) === 0
               ? "Non-stop itinerary"
-              : `${outboundStops + inboundStops} stop(s) in total`}
+              : `${getOfferStops(offer)} stop(s) on the longest leg`}
           </span>
 
           <span>
-            ${offer.actual
-              ? "Recently verified data"
-              : "Cached price data"}
+            ${offer.conditions?.refundable === true
+              ? "Refundable"
+              : offer.conditions?.refundable === false
+                ? "Non-refundable"
+                : "Fare conditions vary"}
           </span>
         </div>
-
-        ${bookingLink !== "#" ? `
-          <a class="map-link"
-             href="${bookingLink}"
-             target="_blank"
-             rel="noopener noreferrer">
-            Check price on Aviasales →
-          </a>
-        ` : ""}
       </article>`;
   }).join("");
 
@@ -937,7 +1032,7 @@ function renderFlightOffers(data) {
         <h4>
           ${latestFlightOffers.length
             ? "No flights match these filters"
-            : "No cached flight prices found"}
+            : "No flight offers returned"}
         </h4>
 
         <p>
@@ -976,24 +1071,32 @@ flightSearchButton.addEventListener("click", async () => {
       );
     }
 
-    if (!selectedOriginPlace || !selectedDestinationPlace) {
+    if (
+      !selectedOriginPlace ||
+      !selectedDestinationPlace
+    ) {
       throw new Error(
-        "Select both departure and arrival airports from the suggestion list."
+        "Select both departure and arrival places from the Duffel suggestion list."
       );
     }
 
-    const origin = selectedOriginPlace.iataCode;
-    const destination = selectedDestinationPlace.iataCode;
+    const origin =
+      selectedOriginPlace.iataCode ||
+      selectedOriginPlace.cityCode;
+
+    const destination =
+      selectedDestinationPlace.iataCode ||
+      selectedDestinationPlace.cityCode;
 
     if (!origin || !destination) {
       throw new Error(
-        "The selected place does not have a valid IATA airport code."
+        "The selected place does not have a usable IATA airport or city code. Choose an airport suggestion instead."
       );
     }
 
     if (origin === destination) {
       throw new Error(
-        "Departure and arrival airports must be different."
+        "Departure and arrival places must be different."
       );
     }
 
@@ -1016,7 +1119,7 @@ flightSearchButton.addEventListener("click", async () => {
     setButtonLoading(
       flightSearchButton,
       true,
-      "Searching Aviasales..."
+      "Searching Duffel..."
     );
 
     if ($("flightToolbar")) {
@@ -1028,8 +1131,10 @@ flightSearchButton.addEventListener("click", async () => {
 
     flightResult.innerHTML = `
       <div class="loading-message">
-        <h3>Searching flight prices...</h3>
-        <p>Checking cached Aviasales price data for your route.</p>
+        <h3>Searching flight options...</h3>
+        <p>
+          Checking the selected route and dates with Duffel.
+        </p>
       </div>`;
 
     const data = await requestJSON(
