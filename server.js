@@ -1,3 +1,7 @@
+/* =====================================================
+   AURA — AI TRAVEL ASSISTANT BACKEND
+   OpenAI + Wikimedia Commons + Duffel
+===================================================== */
 
 require("dotenv").config();
 
@@ -5,14 +9,15 @@ const express = require("express");
 const cors = require("cors");
 const OpenAI = require("openai");
 const path = require("path");
-
 const app = express();
+
 const PORT = Number(process.env.PORT) || 3000;
 const MODEL = process.env.OPENAI_MODEL;
 
 app.use(cors());
 app.use(express.json({ limit: "1mb" }));
 
+// Serve AURA website
 app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "index.html"));
 });
@@ -30,7 +35,6 @@ const openai = new OpenAI({
 });
 
 const imageCache = new Map();
-const flightCache = new Map();
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -50,8 +54,8 @@ app.get("/api/status", (_req, res) => {
     assistant: "AURA",
     model: MODEL || "Not configured",
     photoProvider: "Wikimedia Commons",
-    flightProvider: "Aviasales Data API",
-    aviasalesConfigured: Boolean(process.env.TRAVELPAYOUTS_TOKEN)
+    flightProvider: "Duffel",
+    duffelConfigured: Boolean(process.env.DUFFEL_ACCESS_TOKEN)
   });
 });
 
@@ -78,7 +82,9 @@ function normaliseTrip(body = {}) {
     ),
 
     travellers: Number(body.travellers),
+
     experience: String(body.experience || ""),
+
     dateMode: dates.mode || body.dateMode || "",
 
     durationDays: Number(
@@ -201,7 +207,9 @@ async function wikimediaJSON(url) {
   });
 
   if (!response.ok) {
-    throw new Error(`Wikimedia returned HTTP ${response.status}`);
+    throw new Error(
+      `Wikimedia returned HTTP ${response.status}`
+    );
   }
 
   return response.json();
@@ -253,7 +261,9 @@ async function findPlaceImage(place, country) {
         `https://commons.wikimedia.org/w/api.php?${imageParams}`
       );
 
-      const pages = Object.values(details.query?.pages || {});
+      const pages = Object.values(
+        details.query?.pages || {}
+      );
 
       const found = pages.find(page => {
         const info = page.imageinfo?.[0];
@@ -279,7 +289,10 @@ async function findPlaceImage(place, country) {
         return image;
       }
     } catch (error) {
-      console.warn("Wikimedia photo lookup:", error.message);
+      console.warn(
+        "Wikimedia photo lookup:",
+        error.message
+      );
     }
 
     await sleep(500);
@@ -289,48 +302,48 @@ async function findPlaceImage(place, country) {
   return null;
 }
 
-/* ------------------ AVIASALES DATA API ------------------ */
+/* ------------------ DUFFEL API ------------------ */
 
-async function aviasalesRequest(endpoint, params = {}) {
-  const token = process.env.TRAVELPAYOUTS_TOKEN;
+async function duffelRequest(path, options = {}) {
+  const token = process.env.DUFFEL_ACCESS_TOKEN;
 
   if (!token) {
     const error = new Error(
-      "Travelpayouts API token is missing. Add TRAVELPAYOUTS_TOKEN to Render Environment."
+      "Duffel token is missing. Add DUFFEL_ACCESS_TOKEN to your .env file."
     );
 
     error.status = 503;
     throw error;
   }
 
-  const url = new URL(
-    `https://api.travelpayouts.com${endpoint}`
-  );
+  const response = await fetch(
+    `https://api.duffel.com${path}`,
+    {
+      ...options,
 
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== null && value !== "") {
-      url.searchParams.set(key, String(value));
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        "Duffel-Version": "v2",
+        Authorization: `Bearer ${token}`,
+        ...(options.headers || {})
+      },
+
+      signal: AbortSignal.timeout(60000)
     }
-  }
-
-  const response = await fetch(url, {
-    headers: {
-      Accept: "application/json",
-      "X-Access-Token": token
-    },
-    signal: AbortSignal.timeout(25000)
-  });
+  );
 
   const payload = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    const error = new Error(
-      payload.error ||
-      payload.message ||
-      `Travelpayouts API returned HTTP ${response.status}`
-    );
+    const message =
+      payload.errors?.map(item => item.message).filter(Boolean).join("; ") ||
+      payload.error?.message ||
+      `Duffel API returned HTTP ${response.status}`;
 
+    const error = new Error(message);
     error.status = response.status;
+
     throw error;
   }
 
@@ -339,100 +352,147 @@ async function aviasalesRequest(endpoint, params = {}) {
 
 /* ------------------ AIRPORT SEARCH ------------------ */
 
-const airports = [
-  { code: "MXP", name: "Milan Malpensa", city: "Milan", country: "Italy" },
-  { code: "LIN", name: "Milan Linate", city: "Milan", country: "Italy" },
-  { code: "BGY", name: "Bergamo Orio al Serio", city: "Bergamo", country: "Italy" },
-  { code: "FCO", name: "Rome Fiumicino", city: "Rome", country: "Italy" },
-  { code: "CIA", name: "Rome Ciampino", city: "Rome", country: "Italy" },
-  { code: "VCE", name: "Venice Marco Polo", city: "Venice", country: "Italy" },
-  { code: "NAP", name: "Naples International", city: "Naples", country: "Italy" },
-  { code: "MAD", name: "Madrid Barajas", city: "Madrid", country: "Spain" },
-  { code: "BCN", name: "Barcelona El Prat", city: "Barcelona", country: "Spain" },
-  { code: "LHR", name: "London Heathrow", city: "London", country: "United Kingdom" },
-  { code: "LGW", name: "London Gatwick", city: "London", country: "United Kingdom" },
-  { code: "STN", name: "London Stansted", city: "London", country: "United Kingdom" },
-  { code: "CDG", name: "Paris Charles de Gaulle", city: "Paris", country: "France" },
-  { code: "ORY", name: "Paris Orly", city: "Paris", country: "France" },
-  { code: "AMS", name: "Amsterdam Schiphol", city: "Amsterdam", country: "Netherlands" },
-  { code: "FRA", name: "Frankfurt Airport", city: "Frankfurt", country: "Germany" },
-  { code: "MUC", name: "Munich Airport", city: "Munich", country: "Germany" },
-  { code: "BER", name: "Berlin Brandenburg", city: "Berlin", country: "Germany" },
-  { code: "ZRH", name: "Zurich Airport", city: "Zurich", country: "Switzerland" },
-  { code: "GVA", name: "Geneva Airport", city: "Geneva", country: "Switzerland" },
-  { code: "VIE", name: "Vienna International", city: "Vienna", country: "Austria" },
-  { code: "PRG", name: "Prague Airport", city: "Prague", country: "Czechia" },
-  { code: "WAW", name: "Warsaw Chopin", city: "Warsaw", country: "Poland" },
-  { code: "LIS", name: "Lisbon Airport", city: "Lisbon", country: "Portugal" },
-  { code: "ATH", name: "Athens International", city: "Athens", country: "Greece" },
-  { code: "IST", name: "Istanbul Airport", city: "Istanbul", country: "Turkey" },
-  { code: "DXB", name: "Dubai International", city: "Dubai", country: "United Arab Emirates" },
-  { code: "DOH", name: "Hamad International", city: "Doha", country: "Qatar" },
-  { code: "JFK", name: "John F. Kennedy International", city: "New York", country: "United States" },
-  { code: "EWR", name: "Newark Liberty", city: "New York", country: "United States" },
-  { code: "LAX", name: "Los Angeles International", city: "Los Angeles", country: "United States" },
-  { code: "SFO", name: "San Francisco International", city: "San Francisco", country: "United States" },
-  { code: "MIA", name: "Miami International", city: "Miami", country: "United States" },
-  { code: "YYZ", name: "Toronto Pearson", city: "Toronto", country: "Canada" },
-  { code: "HND", name: "Tokyo Haneda", city: "Tokyo", country: "Japan" },
-  { code: "NRT", name: "Tokyo Narita", city: "Tokyo", country: "Japan" },
-  { code: "ICN", name: "Incheon International", city: "Seoul", country: "South Korea" },
-  { code: "SIN", name: "Singapore Changi", city: "Singapore", country: "Singapore" },
-  { code: "BKK", name: "Suvarnabhumi", city: "Bangkok", country: "Thailand" },
-  { code: "DEL", name: "Indira Gandhi International", city: "Delhi", country: "India" },
-  { code: "SYD", name: "Sydney Kingsford Smith", city: "Sydney", country: "Australia" }
-];
-
-app.get("/api/places", (req, res) => {
-  const query = String(req.query.query || "").trim().toLowerCase();
+app.get("/api/places", async (req, res) => {
+  const query = String(req.query.query || "").trim();
 
   if (query.length < 2) {
-    return apiError(res, 400, "Enter at least 2 characters.");
+    return apiError(
+      res,
+      400,
+      "Enter at least 2 characters to search for a city or airport."
+    );
   }
 
-  const places = airports
-    .filter(place =>
-      place.code.toLowerCase().includes(query) ||
-      place.name.toLowerCase().includes(query) ||
-      place.city.toLowerCase().includes(query) ||
-      place.country.toLowerCase().includes(query)
-    )
-    .slice(0, 10)
-    .map(place => ({
-      id: place.code,
-      type: "airport",
+  try {
+    const payload = await duffelRequest(
+      `/places/suggestions?${new URLSearchParams({ query })}`
+    );
+
+    const places = (payload.data || []).map(place => ({
+      id: place.id,
+      type: place.type,
       name: place.name,
-      cityName: place.city,
-      iataCode: place.code,
-      cityCode: place.code,
-      countryCode: place.country,
-      label: `${place.city} — ${place.name} (${place.code})`
+
+      cityName:
+        place.city_name ||
+        place.city?.name ||
+        "",
+
+      iataCode: place.iata_code || "",
+
+      cityCode:
+        place.iata_city_code ||
+        place.city?.iata_code ||
+        "",
+
+      countryCode: place.iata_country_code || "",
+
+      label: [
+        place.name,
+        place.city_name || place.city?.name,
+        place.iata_code
+      ].filter(Boolean).join(" — ")
     }));
 
-  res.json({
-    success: true,
-    places
-  });
+    res.json({
+      success: true,
+      places
+    });
+
+  } catch (error) {
+    console.error(
+      "Duffel place search error:",
+      error.message
+    );
+
+    apiError(
+      res,
+      error.status || 502,
+      error.message
+    );
+  }
 });
 
-/* ------------------ FLIGHT SEARCH ------------------ */
+/* ------------------ FLIGHT OFFER FORMAT ------------------ */
 
-function buildAviasalesLink(origin, destination, departureDate, returnDate) {
-  const marker = process.env.AVIASALES_MARKER;
+function simplifyOffer(offer) {
+  const slices = (offer.slices || []).map(slice => {
+    const segments = (slice.segments || []).map(segment => ({
+      airline:
+        segment.operating_carrier?.name ||
+        segment.marketing_carrier?.name ||
+        "Airline not provided",
 
-  const departure = departureDate.replaceAll("-", "");
-  const returning = returnDate.replaceAll("-", "");
+      flightNumber:
+        segment.marketing_carrier_flight_number || null,
 
-  const url = new URL(
-    `https://www.aviasales.com/search/${origin}${departure}${destination}${returning}1`
-  );
+      origin: {
+        code: segment.origin?.iata_code || "",
+        name: segment.origin?.name || "",
+        city: segment.origin?.city_name || ""
+      },
 
-  if (marker) {
-    url.searchParams.set("marker", marker);
-  }
+      destination: {
+        code: segment.destination?.iata_code || "",
+        name: segment.destination?.name || "",
+        city: segment.destination?.city_name || ""
+      },
 
-  return url.toString();
+      departingAt: segment.departing_at || null,
+      arrivingAt: segment.arriving_at || null
+    }));
+
+    return {
+      origin:
+        slice.origin?.iata_code ||
+        segments[0]?.origin.code ||
+        "",
+
+      destination:
+        slice.destination?.iata_code ||
+        segments.at(-1)?.destination.code ||
+        "",
+
+      duration: slice.duration || null,
+
+      stops: Math.max(0, segments.length - 1),
+
+      segments
+    };
+  });
+
+  return {
+    id: offer.id,
+
+    price: Number(offer.total_amount),
+
+    currency: offer.total_currency || "USD",
+
+    airlines: [
+      ...new Set(
+        slices.flatMap(slice =>
+          slice.segments.map(segment => segment.airline)
+        )
+      )
+    ],
+
+    slices,
+
+    expiresAt: offer.expires_at || null,
+
+    passengerCount: offer.passengers?.length || null,
+
+    conditions: {
+      refundable:
+        offer.conditions?.refund_before_departure?.allowed ?? null,
+
+      changeable:
+        offer.conditions?.change_before_departure?.allowed ?? null
+    }
+  };
 }
+
+/* ------------------ FLIGHT SEARCH ------------------ */
 
 app.post("/api/flights", async (req, res) => {
   try {
@@ -448,127 +508,137 @@ app.post("/api/flights", async (req, res) => {
     const from = String(origin || "").trim().toUpperCase();
     const to = String(destination || "").trim().toUpperCase();
 
-    if (!/^[A-Z]{3}$/.test(from) || !/^[A-Z]{3}$/.test(to)) {
-      return apiError(res, 400, "Select valid airport suggestions.");
+    if (
+      !/^[A-Z]{3}$/.test(from) ||
+      !/^[A-Z]{3}$/.test(to)
+    ) {
+      return apiError(
+        res,
+        400,
+        "Select valid airport or city suggestions."
+      );
     }
 
     if (from === to) {
-      return apiError(res, 400, "Departure and arrival places must be different.");
+      return apiError(
+        res,
+        400,
+        "Departure and arrival places must be different."
+      );
     }
 
-    if (!isISODate(departureDate) || !isISODate(returnDate)) {
-      return apiError(res, 400, "Enter valid dates in YYYY-MM-DD format.");
+    if (
+      !isISODate(departureDate) ||
+      !isISODate(returnDate)
+    ) {
+      return apiError(
+        res,
+        400,
+        "Enter valid dates in YYYY-MM-DD format."
+      );
     }
 
     const today = new Date().toISOString().slice(0, 10);
 
     if (departureDate < today) {
-      return apiError(res, 400, "Departure date cannot be in the past.");
+      return apiError(
+        res,
+        400,
+        "Departure date cannot be in the past."
+      );
     }
 
     if (returnDate <= departureDate) {
-      return apiError(res, 400, "Return date must be after departure date.");
+      return apiError(
+        res,
+        400,
+        "Return date must be after departure date."
+      );
     }
 
-    if (!Number.isInteger(travellers) || travellers < 1 || travellers > 8) {
-      return apiError(res, 400, "Choose between 1 and 8 travellers.");
+    if (
+      !Number.isInteger(travellers) ||
+      travellers < 1 ||
+      travellers > 8
+    ) {
+      return apiError(
+        res,
+        400,
+        "Choose between 1 and 8 travellers."
+      );
     }
 
-    const cabins = ["economy", "premium_economy", "business", "first"];
+    const cabins = [
+      "economy",
+      "premium_economy",
+      "business",
+      "first"
+    ];
 
     if (!cabins.includes(cabinClass)) {
-      return apiError(res, 400, "Select a valid cabin class.");
+      return apiError(
+        res,
+        400,
+        "Select a valid cabin class."
+      );
     }
 
-    const cacheKey = [
-      from,
-      to,
-      departureDate,
-      returnDate,
-      travellers,
-      cabinClass
-    ].join("|");
+    const passengers = Array.from(
+      { length: travellers },
+      () => ({ type: "adult" })
+    );
 
-    if (flightCache.has(cacheKey)) {
-      return res.json({
-        success: true,
-        ...flightCache.get(cacheKey),
-        cachedByAura: true
-      });
-    }
+    const requestBody = {
+      data: {
+        cabin_class: cabinClass,
+        passengers,
 
-    const departureMonth = departureDate.slice(0, 7);
+        slices: [
+          {
+            origin: from,
+            destination: to,
+            departure_date: departureDate
+          },
+          {
+            origin: to,
+            destination: from,
+            departure_date: returnDate
+          }
+        ],
 
-    const payload = await aviasalesRequest(
-      "/aviasales/v3/prices_for_dates",
+        max_connections: 2
+      }
+    };
+
+    console.log(
+      `Duffel flight search: ${from} → ${to}; ${departureDate} to ${returnDate}; ${travellers} traveller(s)`
+    );
+
+    const payload = await duffelRequest(
+      "/air/offer_requests?return_offers=true",
       {
-        origin: from,
-        destination: to,
-        departure_at: departureMonth,
-        return_at: returnDate,
-        currency: "usd",
-        sorting: "price",
-        direct: "false",
-        limit: 10,
-        page: 1,
-        one_way: "false"
+        method: "POST",
+        body: JSON.stringify(requestBody)
       }
     );
 
-    const rawTickets = Array.isArray(payload.data)
-      ? payload.data
-      : [];
+    const offerRequest = payload.data || {};
 
-    const offers = rawTickets
-      .map((ticket, index) => {
-        const price = Number(ticket.price);
-
-        if (!Number.isFinite(price)) return null;
-
-        const ticketDeparture = ticket.departure_at || null;
-        const ticketReturn = ticket.return_at || null;
-
-        return {
-          id: `${from}-${to}-${index}-${ticketDeparture || ""}`,
-          price,
-          currency: "USD",
-          airlines: ticket.airline ? [ticket.airline] : [],
-          slices: [
-            {
-              origin: from,
-              destination: to,
-              duration: null,
-              stops: Number(ticket.transfers) || 0,
-              segments: []
-            },
-            {
-              origin: to,
-              destination: from,
-              duration: null,
-              stops: Number(ticket.return_transfers) || 0,
-              segments: []
-            }
-          ],
-          departureAt: ticketDeparture,
-          returnAt: ticketReturn,
-          bookingLink: buildAviasalesLink(
-            from,
-            to,
-            departureDate,
-            returnDate
-          ),
-          actual: ticket.actual === true,
-          foundAt: ticket.found_at || null
-        };
-      })
-      .filter(Boolean)
+    const offers = (offerRequest.offers || [])
+      .map(simplifyOffer)
+      .filter(offer => Number.isFinite(offer.price))
       .sort((a, b) => a.price - b.price)
       .slice(0, 10);
 
-    const result = {
-      mode: "cached",
-      provider: "Aviasales",
-      currency: "USD",
+    res.json({
+      success: true,
+
+      mode: offerRequest.live_mode ? "live" : "test",
+
+      offerRequestId: offerRequest.id || null,
+
+      currency: offers[0]?.currency || null,
+
       search: {
         origin: from,
         destination: to,
@@ -577,33 +647,39 @@ app.post("/api/flights", async (req, res) => {
         travellers,
         cabinClass
       },
+
       offers,
+
       message: offers.length
-        ? "Cached price estimates found. Check the latest price and availability on Aviasales."
-        : "No cached prices found for this route and date. Try another date or nearby airport."
-    };
-
-    flightCache.set(cacheKey, result);
-
-    res.json({
-      success: true,
-      ...result
+        ? "Flight offers found. Prices and availability may change."
+        : "No offers were returned. Try different dates or nearby airports."
     });
 
   } catch (error) {
-    console.error("Aviasales flight search error:", error.message);
+    console.error(
+      "Duffel flight search error:",
+      error.message
+    );
 
-    let message = error.message || "Aviasales could not search for flights.";
+    let message =
+      error.message ||
+      "Duffel could not search for flights.";
 
-    if (error.status === 401 || error.status === 403) {
-      message = "Travelpayouts rejected the API token. Check TRAVELPAYOUTS_TOKEN in Render.";
+    if (error.status === 401) {
+      message =
+        "Duffel rejected the API token. Check DUFFEL_ACCESS_TOKEN in .env.";
     }
 
     if (error.status === 429) {
-      message = "Travelpayouts rate limit reached. Try again later.";
+      message =
+        "Duffel rate limit reached. Wait a little and try again.";
     }
 
-    apiError(res, error.status || 502, message);
+    apiError(
+      res,
+      error.status || 502,
+      message
+    );
   }
 });
 
@@ -730,7 +806,9 @@ function validatePlanShape(plan) {
   ];
 
   if (!costs) {
-    throw new Error("The AI did not return a cost breakdown.");
+    throw new Error(
+      "The AI did not return a cost breakdown."
+    );
   }
 
   for (const field of fields) {
@@ -739,12 +817,17 @@ function validatePlanShape(plan) {
       !Number.isFinite(costs[field]) ||
       costs[field] < 0
     ) {
-      throw new Error(`The AI returned an invalid ${field} estimate.`);
+      throw new Error(
+        `The AI returned an invalid ${field} estimate.`
+      );
     }
   }
 
   costs.total = Math.round(
-    fields.reduce((sum, field) => sum + costs[field], 0) * 100
+    fields.reduce(
+      (sum, field) => sum + costs[field],
+      0
+    ) * 100
   ) / 100;
 
   costs.currency = "USD";
@@ -805,10 +888,15 @@ app.post("/api/plan", async (req, res) => {
     }
 
     const trip = normaliseTrip(req.body);
+
     const validationError = validateTrip(trip);
 
     if (validationError) {
-      return apiError(res, 400, validationError);
+      return apiError(
+        res,
+        400,
+        validationError
+      );
     }
 
     const durationDays = tripDuration(trip);
@@ -816,11 +904,15 @@ app.post("/api/plan", async (req, res) => {
     const travelRequest = {
       departureCountry: trip.departureCountry,
       destinationCountry: trip.destinationCountry,
+
       totalBudgetUSD: {
         minimum: trip.minimumBudget,
         maximum: trip.maximumBudget
       },
-      budgetAppliesTo: "All travellers combined for the entire trip",
+
+      budgetAppliesTo:
+        "All travellers combined for the entire trip",
+
       travellers: trip.travellers,
       durationDays,
       experience: trip.experience,
@@ -837,10 +929,20 @@ app.post("/api/plan", async (req, res) => {
           }
     };
 
-    console.log("AURA plan request:", JSON.stringify(travelRequest));
+    console.log(
+      "AURA plan request:",
+      JSON.stringify(travelRequest)
+    );
+
+    /*
+      IMPORTANT:
+      The input contains the lowercase word "json".
+      OpenAI requires this when using json_object format.
+    */
 
     const response = await openai.responses.create({
       model: MODEL,
+
       instructions: buildInstructions(),
 
       input: `
@@ -867,19 +969,33 @@ ${JSON.stringify(travelRequest, null, 2)}
     const output = response.output_text;
 
     if (!output) {
-      throw new Error("AURA received an empty AI response.");
+      throw new Error(
+        "AURA received an empty AI response."
+      );
     }
 
     let plan;
 
     try {
       plan = JSON.parse(output);
-    } catch {
+    } catch (error) {
       console.error("JSON parsing error:", output);
-      throw new Error("AURA returned invalid json. Please try again.");
+
+      throw new Error(
+        "AURA returned invalid json. Please try again."
+      );
     }
 
     validatePlanShape(plan);
+
+    /*
+      PHOTO SELECTION
+
+      AI provides up to 5 candidate places.
+      AURA checks them one by one.
+      Places without photos are skipped.
+      The final result contains up to 4 places with photos.
+    */
 
     const recommendationsWithPhotos = [];
 
@@ -894,12 +1010,16 @@ ${JSON.stringify(travelRequest, null, 2)}
       );
 
       if (!photo || !photo.url) {
-        console.log(`AURA: No photo found for ${place.name}. Skipping.`);
+        console.log(
+          `AURA: No photo found for ${place.name}. Skipping.`
+        );
+
         continue;
       }
 
       recommendationsWithPhotos.push({
         ...place,
+
         image: photo.url,
         imageSource: photo.source,
         imagePage: photo.page
@@ -911,6 +1031,12 @@ ${JSON.stringify(travelRequest, null, 2)}
     }
 
     plan.recommendations = recommendationsWithPhotos;
+
+    if (recommendationsWithPhotos.length === 0) {
+      console.warn(
+        "AURA: No destination photos were found."
+      );
+    }
 
     res.json({
       success: true,
@@ -933,21 +1059,30 @@ ${JSON.stringify(travelRequest, null, 2)}
     console.error("AURA plan error:", error);
 
     let status = error.status || 500;
+
     let message =
       error.message ||
       "AURA could not generate your travel plan. Please try again.";
 
+    if (error.status === 400) {
+      message = error.message;
+    }
+
     if (error.status === 401) {
-      message = "The OpenAI API key was rejected. Check the key in Render.";
+      message =
+        "The OpenAI API key was rejected. Check the key in .env.";
     }
 
     if (error.status === 404) {
       status = 502;
-      message = "The selected OpenAI model was not found or is not available.";
+
+      message =
+        "The selected OpenAI model was not found or is not available to this API project.";
     }
 
     if (error.status === 429) {
-      message = "OpenAI rate limit or API quota reached. Check API billing.";
+      message =
+        "OpenAI rate limit or API quota reached. Check your API billing and try again later.";
     }
 
     if (!res.headersSent) {
@@ -964,13 +1099,15 @@ const server = app.listen(PORT, () => {
   console.log("====================================");
   console.log(`Server: http://localhost:${PORT}`);
   console.log(`Model: ${MODEL || "NOT CONFIGURED"}`);
+
   console.log(
-    `Aviasales: ${
-      process.env.TRAVELPAYOUTS_TOKEN
+    `Duffel: ${
+      process.env.DUFFEL_ACCESS_TOKEN
         ? "CONFIGURED"
         : "NOT CONFIGURED"
     }`
   );
+
   console.log("Status: ONLINE");
   console.log("====================================\n");
 });
