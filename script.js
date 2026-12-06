@@ -3,7 +3,7 @@
    AI travel plan + Duffel flight comparison
 ===================================================== */
 
-const API_BASE = "http://localhost:3000";
+const API_BASE = "";
 
 const countries = [
   "Afghanistan","Albania","Algeria","Andorra","Angola","Antigua and Barbuda","Argentina","Armenia","Australia","Austria",
@@ -239,8 +239,7 @@ function validateCountriesAndBudget() {
       "Please choose your preferred travel experience."
     );
   }
-
-  const dateMode = selectedDateMode();
+     const dateMode = selectedDateMode();
   const dates = { mode: dateMode };
 
   if (dateMode === "specific") {
@@ -577,7 +576,6 @@ generateButton.addEventListener("click", async () => {
     setButtonLoading(generateButton, false);
   }
 });
-
 /* ------------------ DUFFEL AUTOCOMPLETE ------------------ */
 
 function setupPlaceAutocomplete(inputId, suggestionsId, which) {
