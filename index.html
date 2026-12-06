@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#315a3e">
+  <title>AURA — AI Travel Assistant</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a href="#" class="logo">AURA<span>.</span></a>
+    <p>AI TRAVEL ASSISTANT</p>
+    <a href="#planner" class="header-link">Plan your trip <span aria-hidden="true">→</span></a>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-content">
+        <span class="hero-label">DISCOVER • EXPLORE • EXPERIENCE</span>
+        <h1>The world is waiting.<br><span>Your journey starts here.</span></h1>
+        <p>Discover extraordinary places, find flight options and beautiful stays, and plan unforgettable journeys with your personal AI travel assistant.</p>
+        <a href="#planner" class="primary-button">Start planning your trip <span>→</span></a>
+      </div>
+      <div class="hero-bottom"><span>YOUR PERSONAL TRAVEL COMPANION</span><span>01 — EXPLORE THE WORLD</span></div>
+    </section>
+
+    <section class="destinations">
+      <div class="section-heading">
+        <div><span class="eyebrow">GET INSPIRED</span><h2>Places worth discovering.</h2></div>
+        <p>From peaceful mountain escapes to vibrant cities, find inspiration for your next adventure.</p>
+      </div>
+      <div class="destination-grid">
+        <article class="destination-card destination-large">
+          <img src="https://images.unsplash.com/photo-1513326738677-b964603b136d?w=1000" alt="Moscow city" loading="lazy">
+          <div class="destination-info"><span>RUSSIA</span><h3>Moscow</h3><p>History, architecture and city life.</p></div>
+        </article>
+        <article class="destination-card">
+          <img src="https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?w=800" alt="Tokyo" loading="lazy">
+          <div class="destination-info"><span>JAPAN</span><h3>Tokyo</h3><p>Tradition meets modern life.</p></div>
+        </article>
+        <article class="destination-card">
+          <img src="https://images.unsplash.com/photo-1519681393784-d120267933ba?w=800" alt="Mountain landscape" loading="lazy">
+          <div class="destination-info"><span>ALTAI</span><h3>Altai</h3><p>Mountains, lakes and wild nature.</p></div>
+        </article>
+        <article class="destination-card">
+          <img src="https://images.unsplash.com/photo-1493976040374-85c8e12f0c0e?w=800" alt="Kyoto" loading="lazy">
+          <div class="destination-info"><span>JAPAN</span><h3>Kyoto</h3><p>Ancient temples and peaceful streets.</p></div>
+        </article>
+        <article class="destination-card">
+          <img src="https://images.unsplash.com/photo-1514890547357-a9ee288728e0?w=800" alt="Venice" loading="lazy">
+          <div class="destination-info"><span>ITALY</span><h3>Venice</h3><p>Romantic canals and historic streets.</p></div>
+        </article>
+        <article class="destination-card">
+          <img src="https://images.unsplash.com/photo-1518391846015-55a9cc003b25?w=800" alt="New York" loading="lazy">
+          <div class="destination-info"><span>USA</span><h3>New York</h3><p>Energy, culture and iconic streets.</p></div>
+        </article>
+        <article class="destination-card">
+          <img src="https://images.unsplash.com/photo-1503177119275-0aa32b3a9368?w=800" alt="Egypt" loading="lazy">
+          <div class="destination-info"><span>EGYPT</span><h3>Egypt</h3><p>Ancient wonders and desert landscapes.</p></div>
+        </article>
+        <article class="destination-card">
+          <img src="https://images.unsplash.com/photo-1531366936337-7c912a4589a7?w=800" alt="Switzerland" loading="lazy">
+          <div class="destination-info"><span>SWITZERLAND</span><h3>The Alps</h3><p>Beautiful mountains and alpine lakes.</p></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="planner" id="planner">
+      <div class="planner-heading">
+        <span class="eyebrow">YOUR NEXT ADVENTURE</span>
+        <h2>Let's plan something unforgettable.</h2>
+        <p>Tell AURA where you want to go, how much you want to spend and what kind of experience you are looking for.</p>
+      </div>
+
+      <div class="planner-box">
+        <section class="form-section">
+          <div class="form-section-heading"><span class="step-number">01</span><div><h3>Your destination</h3><p>Choose your departure and destination countries.</p></div></div>
+          <div class="route-fields">
+            <div class="form-field"><label for="originCountry">Travelling from</label><input id="originCountry" list="countryOptions" type="text" placeholder="Departure country" autocomplete="off"></div>
+            <div class="route-arrow" aria-hidden="true">→</div>
+            <div class="form-field"><label for="destinationCountry">Travelling to</label><input id="destinationCountry" list="countryOptions" type="text" placeholder="Destination country" autocomplete="off"></div>
+          </div>
+          <datalist id="countryOptions"></datalist>
+        </section>
+
+        <section class="form-section">
+          <div class="form-section-heading"><span class="step-number">02</span><div><h3>Your travel budget</h3><p>Set the total budget for everyone travelling.</p></div></div>
+          <div class="range-budget">
+            <div class="range-values">
+              <div><span>Minimum budget</span><strong id="minBudgetValue">$300</strong></div>
+              <div class="range-value-right"><span>Maximum budget</span><strong id="maxBudgetValue">$20,000</strong></div>
+            </div>
+            <div class="dual-range">
+              <div class="range-track"></div><div class="range-selected" id="rangeSelected"></div>
+              <input type="range" id="minBudget" min="300" max="20000" step="100" value="300" aria-label="Minimum budget">
+              <input type="range" id="maxBudget" min="300" max="20000" step="100" value="20000" aria-label="Maximum budget">
+            </div>
+            <div class="range-labels"><span>$300</span><span>$20,000</span></div>
+            <div class="selected-budget">Your selected budget:<strong id="selectedBudget">$300 – $20,000</strong></div>
+          </div>
+          <div class="budget-information"><span>ⓘ</span><p>Your budget is for all travellers combined, including flights, accommodation, food, transport and activities.</p></div>
+        </section>
+
+        <section class="form-section">
+          <div class="form-section-heading"><span class="step-number">03</span><div><h3>Who's travelling?</h3><p>Tell us how many people are joining you.</p></div></div>
+          <div class="form-field"><label for="travellers">Number of travellers</label>
+            <select id="travellers">
+              <option value="1">1 traveller</option><option value="2" selected>2 travellers</option><option value="3">3 travellers</option><option value="4">4 travellers</option><option value="5">5 travellers</option><option value="6">6 travellers</option><option value="7">7 travellers</option><option value="8">8 travellers</option>
+            </select>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <div class="form-section-heading"><span class="step-number">04</span><div><h3>When are you travelling?</h3><p>Choose exact dates or keep your plans flexible.</p></div></div>
+          <div class="date-mode-options">
+            <label class="date-mode-card"><input type="radio" name="dateMode" value="specific" checked><span class="date-mode-content"><strong>Specific dates</strong><small>I know when I want to travel.</small></span></label>
+            <label class="date-mode-card"><input type="radio" name="dateMode" value="flexible"><span class="date-mode-content"><strong>Flexible dates</strong><small>Help me plan the duration first.</small></span></label>
+          </div>
+          <div id="specificDates" class="date-fields">
+            <div class="form-field"><label for="departureDate">Departure date</label><input type="date" id="departureDate"></div>
+            <div class="form-field"><label for="returnDate">Return date</label><input type="date" id="returnDate"></div>
+          </div>
+          <div id="flexibleDates" class="date-fields" hidden>
+            <div class="form-field"><label for="duration">How long would you like to travel?</label><select id="duration"><option value="3">3 days</option><option value="5">5 days</option><option value="7" selected>7 days</option><option value="10">10 days</option><option value="14">14 days</option><option value="21">21 days</option><option value="30">30 days</option></select></div>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <div class="form-section-heading"><span class="step-number">05</span><div><h3>Your travel style</h3><p>What would make your trip special?</p></div></div>
+          <div class="form-field"><label for="experience">Preferred experience</label>
+            <select id="experience">
+              <option value="">Choose your experience</option>
+              <option value="Nature and mountains">Nature and mountains</option>
+              <option value="Cities and architecture">Cities and architecture</option>
+              <option value="Beaches and relaxation">Beaches and relaxation</option>
+              <option value="History and culture">History and culture</option>
+              <option value="Adventure">Adventure</option>
+              <option value="Food and local experiences">Food and local experiences</option>
+            </select>
+          </div>
+        </section>
+
+        <section class="form-section flight-search-section">
+          <div class="form-section-heading"><span class="step-number">06</span><div><h3>Find real flight options</h3><p>Search airports or cities. Select a suggestion to use its airport code.</p></div></div>
+          <div class="flight-fields">
+            <div class="form-field autocomplete-field">
+              <label for="flightOrigin">Departure airport or city</label>
+              <input id="flightOrigin" type="text" placeholder="e.g. Milan or MXP" autocomplete="off" aria-autocomplete="list" aria-expanded="false">
+              <div class="suggestions" id="originSuggestions" role="listbox"></div>
+            </div>
+            <div class="form-field autocomplete-field">
+              <label for="flightDestination">Arrival airport or city</label>
+              <input id="flightDestination" type="text" placeholder="e.g. Tokyo or NRT" autocomplete="off" aria-autocomplete="list" aria-expanded="false">
+              <div class="suggestions" id="destinationSuggestions" role="listbox"></div>
+            </div>
+          </div>
+          <div class="flight-extra-fields">
+            <div class="form-field"><label for="cabinClass">Cabin class</label><select id="cabinClass"><option value="economy">Economy</option><option value="premium_economy">Premium economy</option><option value="business">Business</option><option value="first">First</option></select></div>
+          </div>
+          <p class="flight-note">Flight search requires specific dates. Flexible-date trips can still receive an AI itinerary and estimated flight costs.</p>
+          <button type="button" id="flightSearchButton" class="secondary-button">Search flights <span>↗</span></button>
+
+          <div class="flight-toolbar" id="flightToolbar" hidden>
+            <div class="flight-result-count" id="flightResultCount">Flight options</div>
+            <div class="flight-controls">
+              <div class="form-field">
+                <label for="flightSort">Sort by</label>
+                <select id="flightSort">
+                  <option value="price">Cheapest</option>
+                  <option value="duration">Fastest</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="flightStops">Stops</label>
+                <select id="flightStops">
+                  <option value="all">All flights</option>
+                  <option value="0">Direct only</option>
+                  <option value="1">1 stop</option>
+                  <option value="2">2+ stops</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <div id="flightResult" aria-live="polite"></div>
+        </section>
+
+        <button id="generateButton" class="generate-button" type="button"><span>Plan my trip</span><span>→</span></button>
+        <p class="planner-disclaimer">AURA provides estimated travel costs. Duffel flight offers are returned separately and may change before booking. Test-mode offers are demonstrations, not purchasable tickets.</p>
+        <div id="tripResult" aria-live="polite"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer"><a href="#" class="footer-logo">AURA.</a><p>Your journey. Your world. Your AURA.</p><span>AI TRAVEL ASSISTANT</span></footer>
+</body>
+</html>
