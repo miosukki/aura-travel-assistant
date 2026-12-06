@@ -1566,3 +1566,475 @@ a {
   }
 }
 
+/* =====================================================
+   DREAM DESTINATION — PREMIUM AI EXPERIENCE
+===================================================== */
+
+.dream-destination {
+  position: relative;
+  overflow: hidden;
+  padding: 115px 20px 125px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(210, 228, 211, .55), transparent 55%),
+    #f7f9f5;
+}
+
+.dream-destination::before,
+.dream-destination::after {
+  content: "";
+  position: absolute;
+  width: 360px;
+  height: 360px;
+  border-radius: 50%;
+  filter: blur(100px);
+  opacity: .2;
+  pointer-events: none;
+}
+
+.dream-destination::before {
+  top: 150px;
+  left: -230px;
+  background: #8eb69a;
+}
+
+.dream-destination::after {
+  right: -230px;
+  bottom: 80px;
+  background: #9dc9d2;
+}
+
+.dream-heading {
+  position: relative;
+  z-index: 1;
+  max-width: 850px;
+  margin: 0 auto 43px;
+  text-align: center;
+}
+
+.dream-heading h2 {
+  margin-top: 17px;
+  color: var(--deep-green);
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: clamp(36px, 5vw, 57px);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -1.5px;
+}
+
+.dream-heading > p {
+  margin-top: 15px;
+  color: #89958c;
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 19px;
+  font-style: italic;
+  letter-spacing: .3px;
+}
+
+.dream-search {
+  position: relative;
+  z-index: 1;
+  max-width: 790px;
+  margin: 0 auto;
+  padding: 34px;
+  border: 1px solid rgba(220, 231, 220, .9);
+  border-radius: 23px;
+  background: rgba(255, 255, 255, .92);
+  box-shadow: 0 20px 65px rgba(35, 65, 45, .09);
+  backdrop-filter: blur(12px);
+}
+
+.dream-search label {
+  display: block;
+  margin-bottom: 13px;
+  color: var(--deep-green);
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.dream-search textarea {
+  display: block;
+  width: 100%;
+  min-height: 155px;
+  padding: 19px 20px;
+  resize: vertical;
+  border: 1px solid #dfe8df;
+  border-radius: 13px;
+  outline: none;
+  background: #fbfcfa;
+  color: var(--text);
+  font-family: "DM Sans", Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.8;
+  transition: border-color .25s ease, box-shadow .25s ease, background .25s ease;
+}
+
+.dream-search textarea::placeholder {
+  color: #a0aaa1;
+}
+
+.dream-search textarea:focus {
+  border-color: #789c80;
+  background: white;
+  box-shadow: 0 0 0 4px rgba(99, 134, 106, .1);
+}
+
+.dream-input-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 15px;
+  margin-top: 11px;
+  color: #929d94;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+#dreamCharCount {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.dream-button {
+  width: 100%;
+  min-height: 58px;
+  margin-top: 24px;
+  padding: 16px 25px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  border: 0;
+  border-radius: 40px;
+  background: linear-gradient(105deg, #527d69, #397f98);
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: .2px;
+  cursor: pointer;
+  transition: transform .3s ease, box-shadow .3s ease, opacity .2s ease;
+}
+
+.dream-button:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 28px rgba(50, 100, 75, .2);
+}
+
+.dream-button span:last-child {
+  font-size: 19px;
+}
+
+.dream-button:disabled {
+  opacity: .65;
+  cursor: wait;
+  transform: none;
+}
+
+.dream-result {
+  position: relative;
+  z-index: 1;
+  max-width: 1050px;
+  margin: 38px auto 0;
+}
+
+.dream-result:empty {
+  display: none;
+}
+
+.dream-loading,
+.dream-error {
+  padding: 30px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: white;
+  text-align: center;
+}
+
+.dream-loading h3,
+.dream-error h3 {
+  color: var(--deep-green);
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 23px;
+}
+
+.dream-loading p,
+.dream-error p {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.dream-error {
+  background: #fff7f4;
+  border-color: #f0dfd9;
+}
+
+.dream-error h3 {
+  color: #965344;
+}
+
+.dream-spinner {
+  width: 34px;
+  height: 34px;
+  margin: 0 auto 17px;
+  border: 3px solid #e4ede4;
+  border-top-color: var(--green);
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+
+.dream-result-card {
+  overflow: hidden;
+  border: 1px solid #e2eae1;
+  border-radius: 22px;
+  background: white;
+  box-shadow: 0 18px 55px rgba(35, 65, 45, .1);
+  animation: appear .5s ease;
+}
+
+.dream-result-image {
+  position: relative;
+  height: 440px;
+  overflow: hidden;
+  background: #dce8dd;
+}
+
+.dream-result-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dream-image-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(10, 28, 19, .82),
+    rgba(10, 28, 19, .08) 65%,
+    transparent
+  );
+}
+
+.dream-image-caption {
+  position: absolute;
+  right: 35px;
+  bottom: 34px;
+  left: 35px;
+  color: white;
+}
+
+.dream-image-caption span {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+}
+
+.dream-image-caption h3 {
+  margin-top: 10px;
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: clamp(35px, 5vw, 55px);
+  line-height: 1.1;
+}
+
+.dream-image-caption p {
+  margin-top: 9px;
+  color: rgba(255, 255, 255, .85);
+  font-size: 14px;
+}
+
+.dream-result-content {
+  padding: 35px;
+}
+
+.dream-result-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+.dream-country-label {
+  color: var(--green);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+}
+
+.dream-result-top h4 {
+  margin-top: 8px;
+  color: var(--deep-green);
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 27px;
+}
+
+.dream-match {
+  min-width: 105px;
+  padding: 13px 16px;
+  border: 1px solid #dceadd;
+  border-radius: 13px;
+  background: #f0f6ef;
+  text-align: center;
+}
+
+.dream-match strong {
+  display: block;
+  color: var(--dark-green);
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 28px;
+}
+
+.dream-match span {
+  display: block;
+  margin-top: 3px;
+  color: #758477;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.dream-why {
+  padding: 25px;
+  border-radius: 15px;
+  background: #f7faf6;
+}
+
+.dream-why h4,
+.dream-details h4 {
+  margin-bottom: 12px;
+  color: var(--deep-green);
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 22px;
+}
+
+.dream-why p {
+  color: #657369;
+  font-size: 14px;
+  line-height: 1.9;
+}
+
+.dream-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 18px;
+}
+
+.dream-detail {
+  padding: 19px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+}
+
+.dream-detail span {
+  display: block;
+  margin-bottom: 7px;
+  color: #89958c;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+}
+
+.dream-detail strong {
+  color: var(--dark-green);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.dream-explore-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 25px;
+  padding: 14px 21px;
+  border: 1px solid #d3e2d4;
+  border-radius: 30px;
+  color: var(--dark-green);
+  background: #f4f8f3;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: .2s ease;
+}
+
+.dream-explore-link:hover {
+  background: #e8f1e7;
+  transform: translateY(-2px);
+}
+
+/* Dream destination responsive */
+
+@media (max-width: 650px) {
+  .dream-destination {
+    padding: 75px 15px 85px;
+  }
+
+  .dream-heading {
+    margin-bottom: 30px;
+  }
+
+  .dream-heading h2 {
+    font-size: 36px;
+    letter-spacing: -.8px;
+  }
+
+  .dream-heading > p {
+    font-size: 16px;
+  }
+
+  .dream-search {
+    padding: 23px 18px;
+    border-radius: 17px;
+  }
+
+  .dream-search label {
+    font-size: 17px;
+  }
+
+  .dream-search textarea {
+    min-height: 145px;
+    padding: 15px;
+    font-size: 13px;
+  }
+
+  .dream-input-footer {
+    font-size: 10px;
+  }
+
+  .dream-result-image {
+    height: 320px;
+  }
+
+  .dream-image-caption {
+    right: 20px;
+    bottom: 23px;
+    left: 20px;
+  }
+
+  .dream-result-content {
+    padding: 22px 18px;
+  }
+
+  .dream-result-top {
+    flex-direction: column;
+  }
+
+  .dream-match {
+    width: 100%;
+  }
+
+  .dream-details {
+    grid-template-columns: 1fr;
+  }
+
+  .dream-why {
+    padding: 19px;
+  }
+}
