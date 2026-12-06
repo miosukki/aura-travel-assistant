@@ -934,12 +934,6 @@ app.post("/api/plan", async (req, res) => {
       JSON.stringify(travelRequest)
     );
 
-    /*
-      IMPORTANT:
-      The input contains the lowercase word "json".
-      OpenAI requires this when using json_object format.
-    */
-
     const response = await openai.responses.create({
       model: MODEL,
 
@@ -987,15 +981,6 @@ ${JSON.stringify(travelRequest, null, 2)}
     }
 
     validatePlanShape(plan);
-
-    /*
-      PHOTO SELECTION
-
-      AI provides up to 5 candidate places.
-      AURA checks them one by one.
-      Places without photos are skipped.
-      The final result contains up to 4 places with photos.
-    */
 
     const recommendationsWithPhotos = [];
 
@@ -1083,6 +1068,265 @@ ${JSON.stringify(travelRequest, null, 2)}
     if (error.status === 429) {
       message =
         "OpenAI rate limit or API quota reached. Check your API billing and try again later.";
+    }
+
+    if (!res.headersSent) {
+      apiError(res, status, message);
+    }
+  }
+});
+/* ------------------ DREAM DESTINATION AI ------------------ */
+
+async function wikipediaJSON(url) {
+  const response = await fetch(url, {
+    headers: {
+      "User-Agent": "AURA-Travel-Assistant/1.0 (educational project)"
+    },
+    signal: AbortSignal.timeout(18000)
+  });
+
+  if (!response.ok) {
+    throw new Error(`Wikipedia returned HTTP ${response.status}`);
+  }
+
+  return response.json();
+}
+
+/*
+  Verify the AI recommendation against a real Wikipedia article.
+  The photo is taken from that article, so it corresponds to the
+  verified destination rather than a generic image search.
+*/
+async function verifyDreamDestination(placeName, city, country) {
+  const query = [placeName, city, country].filter(Boolean).join(" ");
+
+  const searchParams = new URLSearchParams({
+    action: "query",
+    list: "search",
+    srsearch: query,
+    srlimit: "6",
+    format: "json",
+    origin: "*"
+  });
+
+  const search = await wikipediaJSON(
+    `https://en.wikipedia.org/w/api.php?${searchParams}`
+  );
+
+  const matches = search.query?.search || [];
+
+  if (!matches.length) return null;
+
+  const normalizedPlace = String(placeName || "").toLowerCase();
+  const normalizedCity = String(city || "").toLowerCase();
+
+  const ranked = matches.map(item => {
+    const title = item.title.toLowerCase();
+    let score = 0;
+
+    if (title === normalizedPlace) score += 10;
+    if (title.includes(normalizedPlace)) score += 5;
+    if (normalizedCity && title.includes(normalizedCity)) score += 2;
+
+    return { ...item, score };
+  }).sort((a, b) => b.score - a.score);
+
+  const chosen = ranked[0];
+
+  const summaryUrl =
+    `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(chosen.title.replace(/ /g, "_"))}`;
+
+  let summary = null;
+
+  try {
+    const response = await fetch(summaryUrl, {
+      headers: {
+        "User-Agent": "AURA-Travel-Assistant/1.0 (educational project)"
+      },
+      signal: AbortSignal.timeout(18000)
+    });
+
+    if (response.ok) summary = await response.json();
+
+  } catch (error) {
+    console.warn("Wikipedia summary lookup:", error.message);
+  }
+
+  if (!summary || summary.type === "disambiguation") return null;
+
+  const thumbnail =
+    summary.thumbnail?.source ||
+    summary.originalimage?.source ||
+    null;
+
+  return {
+    verifiedName: summary.title || chosen.title,
+    description: summary.extract || "",
+    image: thumbnail,
+    article: summary.content_urls?.desktop?.page ||
+      `https://en.wikipedia.org/wiki/${encodeURIComponent(chosen.title.replace(/ /g, "_"))}`,
+    source: "Wikipedia"
+  };
+}
+
+app.post("/api/dream-destination", async (req, res) => {
+  try {
+    if (!process.env.OPENAI_API_KEY) {
+      return apiError(
+        res,
+        500,
+        "OpenAI API key is missing. Check your server environment variables."
+      );
+    }
+
+    if (!MODEL) {
+      return apiError(
+        res,
+        500,
+        "OPENAI_MODEL is missing from the server environment variables."
+      );
+    }
+
+    const description = String(req.body?.description || "").trim();
+
+    if (description.length < 15) {
+      return apiError(
+        res,
+        400,
+        "Please describe your dream destination in a little more detail."
+      );
+    }
+
+    if (description.length > 1500) {
+      return apiError(
+        res,
+        400,
+        "Your description is too long. Please keep it under 1,500 characters."
+      );
+    }
+
+    const response = await openai.responses.create({
+      model: MODEL,
+
+      instructions: `You are AURA, an expert travel curator.
+Recommend ONE real, geographically verifiable destination that best matches the user's description.
+
+CRITICAL RULES:
+- Recommend a real, existing city, town, village, natural landmark or attraction.
+- Never invent a place, attraction, country, region, or geographic detail.
+- Prefer a well-known place with a dedicated Wikipedia article.
+- The country and city/region must be accurate.
+- If the user describes a type of scenery rather than a named place, choose a real location that genuinely matches it.
+- Match score is an honest subjective fit from 0 to 100, not a factual statistic. Do not automatically use 100.
+- Explain the match using details from the user's description.
+- Do not claim current opening hours, prices, weather, safety conditions, or availability.
+- Respond in English.
+- Return valid JSON only, with no markdown.
+
+Return exactly this JSON structure:
+{
+  "placeName": "Real city, town, village or named attraction",
+  "city": "Real city or nearest city",
+  "country": "Country",
+  "region": "Region or state, or empty string",
+  "matchScore": 92,
+  "tagline": "A short elegant description",
+  "why": "A personalised explanation of why this real destination matches the user's description. 3-5 sentences.",
+  "bestTimeToVisit": "General best season or months, with cautious wording",
+  "highlights": ["Real highlight 1", "Real highlight 2", "Real highlight 3"],
+  "searchQuery": "Exact real place name suitable for checking against Wikipedia"
+}`,
+
+      input: `User's dream destination description:\n${description}`,
+
+      text: {
+        format: { type: "json_object" }
+      }
+    });
+
+    if (!response.output_text) {
+      throw new Error("AURA received an empty destination recommendation.");
+    }
+
+    let recommendation;
+
+    try {
+      recommendation = JSON.parse(response.output_text);
+
+    } catch {
+      throw new Error(
+        "AURA returned an invalid destination recommendation. Please try again."
+      );
+    }
+
+    const placeName = String(recommendation.placeName || "").trim();
+    const city = String(recommendation.city || "").trim();
+    const country = String(recommendation.country || "").trim();
+
+    if (!placeName || !city || !country) {
+      throw new Error(
+        "AURA could not identify a complete real-world destination. Please try another description."
+      );
+    }
+
+    const verified = await verifyDreamDestination(
+      recommendation.searchQuery || placeName,
+      city,
+      country
+    );
+
+    if (!verified) {
+      return apiError(
+        res,
+        404,
+        "AURA could not verify that destination against a real reference article. Please try describing your dream place differently."
+      );
+    }
+
+    const score = Math.max(
+      0,
+      Math.min(100, Math.round(Number(recommendation.matchScore) || 0))
+    );
+
+    const highlights = Array.isArray(recommendation.highlights)
+      ? recommendation.highlights.slice(0, 3).map(item => String(item))
+      : [];
+
+    res.json({
+      success: true,
+
+      destination: {
+        placeName: verified.verifiedName,
+        city,
+        country,
+        region: String(recommendation.region || ""),
+        matchScore: score,
+        tagline: String(recommendation.tagline || ""),
+        why: String(recommendation.why || ""),
+        bestTimeToVisit: String(recommendation.bestTimeToVisit || ""),
+        highlights,
+        image: verified.image,
+        imageSource: verified.source,
+        imageArticle: verified.article,
+        wikipediaDescription: verified.description
+      }
+    });
+
+  } catch (error) {
+    console.error("AURA dream destination error:", error);
+
+    let status = error.status || 500;
+
+    let message =
+      error.message ||
+      "AURA could not find your dream destination. Please try again.";
+
+    if (error.status === 401) {
+      message =
+        "The OpenAI API key was rejected. Check the key in your server environment variables.";
+    } else if (error.status === 429) {
+      message =
+        "AURA is receiving too many requests or the API quota has been reached. Please try again later.";
     }
 
     if (!res.headersSent) {
